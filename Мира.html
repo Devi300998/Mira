@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Мира</title>
+<meta name="claude:search" content="Демо чата с виртуальной помощницей Мирой для общения и поддержки. Можно писать сообщения или нажимать быстрые ответы. Мобильный дизайн мини-приложения Telegram, ответы заготовлены заранее.">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:#f6f3fa;--card:#fff;--text:#241f2e;--mute:#756d85;--acc:#7354c7}
+@media(prefers-color-scheme:dark){:root{--bg:#17141f;--card:#252031;--text:#f0ecf7;--mute:#a69db8;--acc:#8b6bdc}}
+*{box-sizing:border-box;margin:0}
+body{font:16px/1.4 system-ui,sans-serif;background:var(--bg);color:var(--text);height:100vh;height:100dvh;display:flex;flex-direction:column}
+header{display:flex;gap:12px;align-items:center;padding:12px 16px;background:var(--card)}
+.ava{width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,#f3a6c0,var(--acc));color:#fff;display:grid;place-items:center;font-size:20px}
+small{display:block;color:var(--mute)}
+#log{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:8px}
+.m{max-width:82%;padding:10px 14px;border-radius:18px;background:var(--card);align-self:flex-start;white-space:pre-wrap;overflow-wrap:anywhere}
+.me{align-self:flex-end;background:var(--acc);color:#fff}
+#quick{display:flex;gap:8px;overflow-x:auto;padding:0 16px 8px}
+button{font:inherit;border:0;border-radius:18px;padding:8px 14px;background:var(--card);color:var(--text);white-space:nowrap;cursor:pointer}
+form{display:flex;gap:8px;padding:8px 16px 14px}
+input{flex:1;min-width:0;font:inherit;border:0;border-radius:20px;padding:10px 16px;background:var(--card);color:var(--text)}
+form button{background:var(--acc);color:#fff}
+</style>
+</head>
+<body>
+<header><div class="ava">М</div><div><b>Мира</b><small>демо: ответы заготовлены, ИИ ещё не подключён</small></div></header>
+<div id="log" aria-live="polite"></div>
+<div id="quick"><button>Мне грустно</button><button>Тревожно</button><button>Хочу поболтать</button></div>
+<form><input id="t" placeholder="Напишите Мире…" autocomplete="off" aria-label="Сообщение"><button>➤</button></form>
+<script>
+window.Telegram?.WebApp?.ready(); window.Telegram?.WebApp?.expand();
+const log=document.getElementById('log'),t=document.getElementById('t');
+function add(text,me){const d=document.createElement('div');d.className=me?'m me':'m';d.textContent=text;log.append(d);log.scrollTop=log.scrollHeight}
+function reply(s){
+  s=s.toLowerCase();
+  if(/суиц|самоуб|покончить|не хочу жить|умереть|навредить себе|порезать себя/.test(s))
+    return 'Мне очень важно, чтобы вы были в безопасности. Пожалуйста, позвоните 112 прямо сейчас и напишите или позвоните близкому человеку, чтобы он побыл рядом. Я программа и не могу заменить живую помощь.';
+  if(/груст|плохо|одинок/.test(s)) return 'Мне жаль, что вам сейчас тяжело. Расскажите, что случилось? Я слушаю.';
+  if(/тревож|страшн|волну/.test(s)) return 'Тревога выматывает. Что сейчас беспокоит больше всего?';
+  if(/поболта|привет/.test(s)) return 'С радостью! Как прошёл ваш день?';
+  return 'Понимаю. Расскажите чуть подробнее, что вы об этом чувствуете?';
+}
+function send(text){add(text,true);setTimeout(()=>add(reply(text)),600)}
+document.querySelector('form').onsubmit=e=>{e.preventDefault();const v=t.value.trim();if(v){t.value='';send(v)}};
+document.querySelectorAll('#quick button').forEach(b=>b.onclick=()=>send(b.textContent));
+add('Здравствуйте! Я Мира. Здесь можно выговориться или просто поболтать. Как вы сегодня?');
+</script>
+</body>
+</html>
