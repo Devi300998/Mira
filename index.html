@@ -22,6 +22,16 @@ button{font:inherit;border:0;border-radius:18px;padding:8px 14px;background:var(
 form{display:flex;gap:8px;padding:8px 16px 14px}
 input{flex:1;min-width:0;font:inherit;border:0;border-radius:20px;padding:10px 16px;background:var(--card);color:var(--text)}
 form button{background:var(--acc);color:#fff}
+body{background:radial-gradient(circle at 15% 20%,rgba(243,166,192,.20),transparent 45%),radial-gradient(circle at 90% 75%,rgba(115,84,199,.28),transparent 50%),var(--bg)}
+header{border-radius:0 0 22px 22px;box-shadow:0 4px 16px rgba(0,0,0,.12)}
+.m{animation:pop .25s ease-out;box-shadow:0 2px 8px rgba(0,0,0,.08);border-bottom-left-radius:6px}
+.me{background:linear-gradient(135deg,#9a6fd8,#7354c7);border-bottom-left-radius:18px;border-bottom-right-radius:6px}
+@keyframes pop{from{opacity:0;transform:translateY(8px)}}
+.dots{display:flex;gap:5px;padding:6px 2px}
+.dots i{width:8px;height:8px;border-radius:50%;background:var(--mute);animation:hop 1s infinite}
+.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@keyframes hop{30%{transform:translateY(-6px)}}
+@media(prefers-reduced-motion:reduce){.m,.dots i{animation:none}}
 </style>
 </head>
 <body>
@@ -45,7 +55,8 @@ async function send(text){
     const r='Мне очень важно, чтобы вы были в безопасности. Пожалуйста, позвоните 112 прямо сейчас и попросите близкого человека побыть рядом. Я программа и не могу заменить живую помощь.';
     add(r);history.push({role:'assistant',content:r});save();busy=false;return;
   }
-  add('Мира печатает…');const wait=log.lastChild;
+  add('');const wait=log.lastChild;
+  wait.innerHTML='<div class="dots" role="status" aria-label="Мира печатает"><i></i><i></i><i></i></div>';log.scrollTop=log.scrollHeight;
   try{
     const res=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({initData:window.Telegram?.WebApp?.initData||'',messages:history.slice(-10)})});
     const data=await res.json();
