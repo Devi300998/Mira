@@ -39,7 +39,7 @@ header{border-radius:0 0 22px 22px;box-shadow:0 4px 16px rgba(0,0,0,.12)}
 <small style="text-align:center;padding:6px 16px 0">Это ИИ, а не психолог. Сообщения обрабатывает GigaChat.</small>
 <div id="log" aria-live="polite"></div>
 <div id="quick"><button>Мне грустно</button><button>Тревожно</button><button>Хочу поболтать</button></div>
-<form><input id="t" placeholder="Напишите Мире…" autocomplete="off" aria-label="Сообщение"><button>➤</button></form>
+<form><input id="t" placeholder="Напиши Мире…" autocomplete="off" aria-label="Сообщение"><button>➤</button></form>
 <script>
 window.Telegram?.WebApp?.ready(); window.Telegram?.WebApp?.expand();
 const log=document.getElementById('log'),t=document.getElementById('t');
@@ -52,7 +52,7 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(history.slice(-30)))
 async function send(text){
   if(busy)return;busy=true;add(text,true);history.push({role:'user',content:text});
   if(CRISIS.test(text.toLowerCase())){
-    const r='Мне очень важно, чтобы вы были в безопасности. Пожалуйста, позвоните 112 прямо сейчас и попросите близкого человека побыть рядом. Я программа и не могу заменить живую помощь.';
+    const r='Мне очень важно, чтобы с тобой всё было в порядке. Пожалуйста, позвони 112 прямо сейчас и попроси близкого человека побыть рядом. Я программа и не могу заменить живую помощь.';
     add(r);history.push({role:'assistant',content:r});save();busy=false;return;
   }
   add('');const wait=log.lastChild;
@@ -67,7 +67,7 @@ async function send(text){
 }
 document.querySelector('form').onsubmit=e=>{e.preventDefault();const v=t.value.trim();if(v){t.value='';send(v)}};
 document.querySelectorAll('#quick button').forEach(b=>b.onclick=()=>send(b.textContent));
-const HELLO='Здравствуйте! Я Мира. Здесь можно выговориться или просто поболтать. Как вы сегодня?';
+const HELLO='Привет! Я Мира. Здесь можно выговориться или просто поболтать. Как ты сегодня?';
 add(HELLO);
 try{JSON.parse(localStorage.getItem(KEY)||'[]').forEach(m=>{history.push(m);add(m.content,m.role==='user')})}catch(e){}
 const clearBtn=document.getElementById('clear');let armed;
