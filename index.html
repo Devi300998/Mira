@@ -45,6 +45,8 @@ header{border-radius:0 0 22px 22px;box-shadow:0 4px 16px rgba(0,0,0,.12)}
 #phase{font-size:26px;font-weight:600}
 @media(prefers-reduced-motion:reduce){#circle{transition:none!important}}
 .m a{color:inherit;font-weight:700;white-space:nowrap}
+.react{display:block;width:max-content;margin:6px 0 -2px auto;padding:2px 9px;border-radius:14px;background:rgba(255,255,255,.22);font-size:18px;animation:pop .3s ease-out}
+@media(prefers-reduced-motion:reduce){.react{animation:none}}
 </style>
 </head>
 <body>
@@ -95,8 +97,9 @@ const NKEY='mira-notes';let notes='',fresh=0,era=0;
 try{notes=localStorage.getItem(NKEY)||''}catch(e){}
 const KEY='mira-chat';
 function save(){try{localStorage.setItem(KEY,JSON.stringify(history.slice(-30)))}catch(e){}}
+function react(el,emoji){const r=document.createElement('span');r.className='react';r.textContent=emoji;r.setAttribute('aria-label','Реакция Миры: '+emoji);el.append(r)}
 async function send(text){
-  if(busy)return;busy=true;add(text,true);history.push({role:'user',content:text});
+  if(busy)return;busy=true;add(text,true);const mine=log.lastChild,entry={role:'user',content:text};history.push(entry);
   if(CRISIS.test(text.toLowerCase())){
     const r='Мне очень важно, чтобы с тобой всё было в порядке. Если опасность прямо сейчас, позвони 112.\n\nПоговорить с живым человеком можно бесплатно и круглосуточно: 8-800-333-44-34. Если тебе нет 18: 8-800-2000-122.\n\nПозови кого-то близкого побыть рядом. Я программа и не могу заменить живую помощь.';
     add(r);history.push({role:'assistant',content:r});save();busy=false;return;
@@ -107,7 +110,7 @@ async function send(text){
     const res=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({initData:window.Telegram?.WebApp?.initData||'',messages:history.slice(-16),memory:notes})});
     const data=await res.json();
     if(!data.reply)throw new Error(data.error||data.errorMessage||('код '+res.status));
-    fill(wait,data.reply);history.push({role:'assistant',content:data.reply});save();
+    fill(wait,data.reply);if(data.reaction){entry.reaction=data.reaction;react(mine,data.reaction)}history.push({role:'assistant',content:data.reply});save();
     if(++fresh>=4){fresh=0;remember()}
   }catch(e){wait.textContent='Не получилось ответить: '+e.message;history.pop()}
   busy=false;log.scrollTop=log.scrollHeight;
@@ -125,7 +128,7 @@ document.querySelectorAll('#quick button:not(#breathe):not(#diary):not(#memory)'
 const NAME=(window.Telegram?.WebApp?.initDataUnsafe?.user?.first_name||'').slice(0,30);
 const HELLO='Привет'+(NAME?', '+NAME:'')+'! Я Мира. Здесь можно выговориться или просто поболтать. Как ты сегодня?';
 add(HELLO);
-try{JSON.parse(localStorage.getItem(KEY)||'[]').forEach(m=>{history.push(m);add(m.content,m.role==='user')})}catch(e){}
+try{JSON.parse(localStorage.getItem(KEY)||'[]').forEach(m=>{history.push(m);add(m.content,m.role==='user');if(m.reaction)react(log.lastChild,m.reaction)})}catch(e){}
 const clearBtn=document.getElementById('clear');let armed;
 clearBtn.onclick=()=>{
   if(busy)return;
