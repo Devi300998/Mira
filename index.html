@@ -32,8 +32,13 @@ header{border-radius:0 0 22px 22px;box-shadow:0 4px 16px rgba(0,0,0,.12)}
 .dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
 @keyframes hop{30%{transform:translateY(-6px)}}
 @media(prefers-reduced-motion:reduce){.m,.dots i{animation:none}}
-#breath{position:fixed;inset:0;z-index:5;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:24px;text-align:center}
-#breath[hidden]{display:none}
+#breath,#mood{position:fixed;inset:0;z-index:5;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:24px;text-align:center}
+#breath[hidden],#mood[hidden]{display:none}
+#faces,#week{display:flex;gap:6px;justify-content:center;width:100%;max-width:360px}
+#faces button{flex:1;font-size:32px;padding:8px 0}
+#faces button[aria-pressed=true]{background:var(--acc)}
+#week div{flex:1;background:var(--card);border-radius:14px;padding:8px 0;font-size:24px;line-height:1.6}
+#week small{font-size:12px}
 .ring{width:240px;height:240px;display:grid;place-items:center}
 #circle{width:240px;height:240px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#c9a7ef,#7354c7);transform:scale(.45);transition:transform 4s ease-in-out}
 #phase{font-size:26px;font-weight:600}
@@ -44,8 +49,18 @@ header{border-radius:0 0 22px 22px;box-shadow:0 4px 16px rgba(0,0,0,.12)}
 <header><div class="ava"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="52" height="52" role="img" aria-label="Мира"><defs><clipPath id="c"><circle cx="50" cy="50" r="50"/></clipPath></defs><g clip-path="url(#c)"><rect width="100" height="100" fill="#cdbcf5"/><path d="M18 100V46C18 22 32 11 50 11S82 22 82 46V100Z" fill="#4a2f45"/><path d="M14 100C17 80 32 74 50 74S83 80 86 100Z" fill="#7354c7"/><path d="M42 62H58V76C55 81 45 81 42 76Z" fill="#edb99c"/><ellipse cx="50" cy="47" rx="22" ry="25" fill="#f7cbae"/><path d="M27 46C25 24 38 17 52 18C68 19 76 30 73 47C64 44 57 36 54 29C48 39 38 45 27 46Z" fill="#4a2f45"/><g fill="none" stroke="#3a2436" stroke-width="2.4" stroke-linecap="round"><path d="M37 49q4-4 8 0M55 49q4-4 8 0"/><path d="M43 61q7 6 14 0" stroke="#b4546a"/></g><g fill="#f09a9a" opacity=".55"><circle cx="36" cy="57" r="4"/><circle cx="64" cy="57" r="4"/></g></g></svg></div><div><b>Мира</b><small>виртуальная помощница · отвечает ИИ GigaChat</small></div><button id="clear" type="button" style="margin-left:auto">Очистить</button></header>
 <small style="text-align:center;padding:6px 16px 0">Это ИИ, а не психолог. Сообщения обрабатывает GigaChat.</small>
 <div id="log" aria-live="polite"></div>
-<div id="quick"><button id="breathe" type="button">🌬 Подышать</button><button>Мне грустно</button><button>Тревожно</button><button>Хочу поболтать</button></div>
+<div id="quick"><button id="breathe" type="button">🌬 Подышать</button><button id="diary" type="button">📅 Настроение</button><button>Мне грустно</button><button>Тревожно</button><button>Хочу поболтать</button></div>
 <form><input id="t" placeholder="Напиши Мире…" autocomplete="off" aria-label="Сообщение"><button>➤</button></form>
+<div id="mood" hidden role="dialog" aria-label="Дневник настроения">
+<div style="font-size:24px;font-weight:600">Как ты сегодня?</div>
+<div id="faces"></div>
+<div id="note" aria-live="polite"></div>
+<small>Последние 7 дней</small>
+<div id="week"></div>
+<small>Отметки хранятся только на этом устройстве.</small>
+<button id="forget" type="button">Удалить отметки</button>
+<button id="back" type="button">Вернуться в чат</button>
+</div>
 <div id="breath" hidden role="dialog" aria-label="Дыхательное упражнение">
 <div id="phase" aria-live="polite"></div>
 <div class="ring"><div id="circle"></div></div>
@@ -78,7 +93,7 @@ async function send(text){
   busy=false;log.scrollTop=log.scrollHeight;
 }
 document.querySelector('form').onsubmit=e=>{e.preventDefault();const v=t.value.trim();if(v){t.value='';send(v)}};
-document.querySelectorAll('#quick button:not(#breathe)').forEach(b=>b.onclick=()=>send(b.textContent));
+document.querySelectorAll('#quick button:not(#breathe):not(#diary)').forEach(b=>b.onclick=()=>send(b.textContent));
 const HELLO='Привет! Я Мира. Здесь можно выговориться или просто поболтать. Как ты сегодня?';
 add(HELLO);
 try{JSON.parse(localStorage.getItem(KEY)||'[]').forEach(m=>{history.push(m);add(m.content,m.role==='user')})}catch(e){}
@@ -106,6 +121,40 @@ document.getElementById('breathe').onclick=()=>{
   timer=setTimeout(()=>step(1,true),2000);
 };
 stopBtn.onclick=()=>{clearTimeout(timer);box.hidden=true;circle.style.transitionDuration='0s';circle.style.transform='scale(.45)'};
+const FACES=[['😢','Очень плохо'],['😕','Не очень'],['😐','Нормально'],['🙂','Хорошо'],['😄','Отлично']];
+const MKEY='mira-mood',moodBox=document.getElementById('mood'),faces=document.getElementById('faces'),week=document.getElementById('week'),note=document.getElementById('note'),forget=document.getElementById('forget');
+let moods={},forgetArmed;
+try{moods=JSON.parse(localStorage.getItem(MKEY))||{}}catch(e){}
+const dayKey=d=>d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();
+function drawMood(){
+  const today=moods[dayKey(new Date())];
+  [...faces.children].forEach((b,i)=>b.setAttribute('aria-pressed',i===today));
+  week.textContent='';
+  for(let i=6;i>=0;i--){
+    const d=new Date();d.setDate(d.getDate()-i);
+    const cell=document.createElement('div'),name=document.createElement('small'),v=moods[dayKey(d)];
+    name.textContent=d.toLocaleDateString('ru-RU',{weekday:'short'});
+    cell.append(FACES[v]?FACES[v][0]:'·',name);week.append(cell);
+  }
+}
+FACES.forEach(([face,label],i)=>{
+  const b=document.createElement('button');b.type='button';b.textContent=face;b.setAttribute('aria-label',label);
+  b.onclick=()=>{
+    moods[dayKey(new Date())]=i;
+    let ok=true;try{localStorage.setItem(MKEY,JSON.stringify(moods))}catch(e){ok=false}
+    note.textContent=!ok?'Не получилось сохранить отметку.':i<2?'Жаль, что день непростой. Если хочется, расскажи мне в чате.':'Отметила. Спасибо, что заглядываешь.';
+    drawMood();
+  };
+  faces.append(b);
+});
+function resetForget(){clearTimeout(forgetArmed);forgetArmed=null;forget.textContent='Удалить отметки'}
+document.getElementById('diary').onclick=()=>{t.blur();note.textContent='';resetForget();drawMood();moodBox.hidden=false};
+document.getElementById('back').onclick=()=>{moodBox.hidden=true};
+forget.onclick=()=>{
+  if(!forgetArmed){forget.textContent='Точно удалить?';forgetArmed=setTimeout(resetForget,3000);return}
+  resetForget();moods={};try{localStorage.removeItem(MKEY)}catch(e){}
+  note.textContent='Отметки удалены.';drawMood();
+};
 </script>
 </body>
 </html>
