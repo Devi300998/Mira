@@ -81,6 +81,13 @@ header{border-radius:0 0 22px 22px;box-shadow:0 4px 16px rgba(0,0,0,.12)}
 .task{display:flex;gap:12px;align-items:center;text-align:left;background:var(--card);border-radius:14px;padding:12px 14px;overflow-wrap:anywhere}
 .task input{flex:0 0 22px;height:22px;accent-color:var(--acc)}.task input:checked+span{text-decoration:line-through;color:var(--mute)}
 #menuList #sosBtn{grid-column:1/-1;background:#b3364a;color:#fff}
+.votes{display:flex;gap:4px;justify-content:flex-end;margin:4px -6px -4px 0;white-space:normal}
+.votes button{background:none;padding:2px 8px;font-size:15px;opacity:.45}
+.votes button[aria-pressed=true]{opacity:1;background:rgba(127,127,127,.25)}
+#menuList{display:flex;flex-direction:column}
+#menuList .group{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#menuList .group button{padding:14px 8px;white-space:normal}
+#menuList #sosBtn{padding:14px}
 </style>
 </head>
 <body>
@@ -183,6 +190,19 @@ try{notes=localStorage.getItem(NKEY)||''}catch(e){}
 const KEY='mira-chat';
 function save(){try{localStorage.setItem(KEY,JSON.stringify(history.slice(-30)))}catch(e){}}
 function react(el,emoji){const r=document.createElement('span');r.className='react';r.textContent=emoji;r.setAttribute('aria-label','Реакция Миры: '+emoji);el.append(r)}
+function votes(el,entry){
+  const row=document.createElement('div');row.className='votes';
+  [[1,'👍','Нравится ответ'],[-1,'👎','Не нравится ответ']].forEach(([value,icon,label])=>{
+    const b=document.createElement('button');b.type='button';b.textContent=icon;b.setAttribute('aria-label',label);b.setAttribute('aria-pressed',entry.vote===value);
+    b.onclick=()=>{entry.vote=entry.vote===value?0:value;[...row.children].forEach((c,i)=>c.setAttribute('aria-pressed',entry.vote===(i?-1:1)));save()};
+    row.append(b);
+  });
+  el.append(row);
+}
+function taste(){
+  const pick=v=>history.filter(m=>m.vote===v).slice(-3).map(m=>m.content.slice(0,200));
+  return {like:pick(1),dislike:pick(-1)};
+}
 async function send(text){
   if(busy)return;busy=true;add(text,true);const mine=log.lastChild,entry={role:'user',content:text};history.push(entry);
   if(CRISIS.test(text.toLowerCase())){
@@ -192,10 +212,10 @@ async function send(text){
   add('');const wait=log.lastChild;
   wait.innerHTML='<div class="dots" role="status" aria-label="Мира печатает"><i></i><i></i><i></i></div>';log.scrollTop=log.scrollHeight;
   try{
-    const res=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({initData:window.Telegram?.WebApp?.initData||'',messages:history.slice(-16),memory:notes,style})});
+    const res=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({initData:window.Telegram?.WebApp?.initData||'',messages:history.slice(-16),memory:notes,style,feedback:taste()})});
     const data=await res.json();
     if(!data.reply)throw new Error(data.error||data.errorMessage||('код '+res.status));
-    fill(wait,data.reply);if(data.reaction){entry.reaction=data.reaction;react(mine,data.reaction)}history.push({role:'assistant',content:data.reply});save();
+    fill(wait,data.reply);if(data.reaction){entry.reaction=data.reaction;react(mine,data.reaction)}const said={role:'assistant',content:data.reply,rate:true};history.push(said);votes(wait,said);save();
     if(++fresh>=4){fresh=0;remember()}
   }catch(e){wait.textContent='Не получилось ответить: '+e.message;history.pop()}
   busy=false;log.scrollTop=log.scrollHeight;
@@ -211,16 +231,24 @@ async function remember(){
 document.querySelector('form').onsubmit=e=>{e.preventDefault();const v=t.value.trim();if(v){t.value='';send(v)}};
 document.querySelectorAll('#quick button:not(#breathe):not(#menuBtn):not(#play):not(#good):not(#ground):not(#diary):not(#memory):not(#styleBtn)').forEach(b=>b.onclick=()=>send(b.textContent));
 const NAME=(window.Telegram?.WebApp?.initDataUnsafe?.user?.first_name||'').slice(0,30);
-const HELLO='Привет'+(NAME?', '+NAME:'')+'! Я Мира. Здесь можно выговориться или просто поболтать. Как ты сегодня?';
-add(HELLO);
-try{JSON.parse(localStorage.getItem(KEY)||'[]').forEach(m=>{history.push(m);add(m.content,m.role==='user');if(m.reaction)react(log.lastChild,m.reaction)})}catch(e){}
+const HELLOS={
+  'Доброе утро':['Как спалось?','С чего начинается твой день?','Как настроение с утра?'],
+  'Добрый день':['Как проходит твой день?','Как ты сегодня?','Что сейчас занимает твои мысли?'],
+  'Добрый вечер':['Как прошёл день?','Что запомнилось за сегодня?','Как ты после всех дел?'],
+  'Доброй ночи':['Не спится?','Что не даёт уснуть?','Как ты в этот поздний час?']};
+function hello(){
+  const h=new Date().getHours(),part=h<5?'Доброй ночи':h<12?'Доброе утро':h<18?'Добрый день':h<23?'Добрый вечер':'Доброй ночи',list=HELLOS[part];
+  return part+(NAME?', '+NAME:'')+'! Это Мира. '+list[Math.floor(Math.random()*list.length)];
+}
+add(hello());
+try{JSON.parse(localStorage.getItem(KEY)||'[]').forEach(m=>{history.push(m);add(m.content,m.role==='user');if(m.reaction)react(log.lastChild,m.reaction);if(m.rate)votes(log.lastChild,m)})}catch(e){}
 const clearBtn=document.getElementById('clear');let armed;
 clearBtn.onclick=()=>{
   if(busy)return;
   if(!armed){clearBtn.textContent='Точно?';armed=setTimeout(()=>{armed=null;clearBtn.textContent='Очистить'},3000);return}
   clearTimeout(armed);armed=null;clearBtn.textContent='Очистить';
   history.length=0;try{localStorage.removeItem(KEY)}catch(e){}
-  log.textContent='';add(HELLO);
+  log.textContent='';add(hello());
 };
 const box=document.getElementById('breath'),circle=document.getElementById('circle'),phase=document.getElementById('phase'),hint=document.getElementById('hint'),stopBtn=document.getElementById('stop');
 const ROUNDS=6;let timer;
@@ -450,6 +478,29 @@ screen('questionBtn','Вопрос дня','❓ Вопрос дня',(box,close)
     if(busy)return;close();const text='Вопрос дня: '+q;add(text);history.push({role:'assistant',content:text});save();
   },'main'));
 });
+const menuList=document.getElementById('menuList');
+[['Поддержка',['ground','sortBtn','sleepBtn']],['Дневники',['diary','good','tasksBtn','weekBtn']],['Поговорить',['play','questionBtn','styleBtn']],['Настройки',['memory','lookBtn']]].forEach(([title,ids])=>{
+  const group=node('div',{className:'group'});
+  ids.forEach(id=>group.append(document.getElementById(id)));
+  menuList.append(node('small',{textContent:title}),group);
+});
+const SEEN='mira-seen';
+let seen=false;try{seen=!!localStorage.getItem(SEEN)}catch(e){}
+if(!seen){
+  const PAGES=[['👋','Привет, я Мира','Здесь можно выговориться, поболтать или просто побыть в тишине.'],
+    ['☰','Всё нужное в меню','Упражнения, дневники, игры и настройки. А кнопка «Подышать» всегда под чатом.'],
+    ['🤍','Важно знать','Я искусственный интеллект, а не психолог. Если есть опасность, открой в меню SOS или позвони 112. Как обрабатываются данные, написано по ссылке «Конфиденциальность».']];
+  const box=node('div',{className:'screen'});box.id='intro';box.style.zIndex=6;box.setAttribute('role','dialog');box.setAttribute('aria-label','Знакомство');
+  let page=0;
+  const finish=()=>{box.remove();try{localStorage.setItem(SEEN,'1')}catch(e){}};
+  const draw=()=>{
+    const [icon,title,text]=PAGES[page],last=page===PAGES.length-1;box.textContent='';
+    const big=node('div',{textContent:icon});big.style.fontSize='56px';
+    box.append(big,node('h2',{textContent:title}),node('div',{textContent:text}),button(last?'Начать':'Дальше',()=>{if(last)finish();else{page++;draw()}},'main'));
+    if(!last)box.append(button('Пропустить',finish));
+  };
+  draw();document.body.append(box);
+}
 </script>
 </body>
 </html>
