@@ -71,6 +71,16 @@ header{border-radius:0 0 22px 22px;box-shadow:0 4px 16px rgba(0,0,0,.12)}
 #menuList,.row{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;max-width:340px}
 #menuList button,.row button{padding:14px 8px;white-space:normal}
 .row button[aria-pressed=true]{background:var(--acc);color:#fff}
+.screen{position:fixed;inset:0;z-index:5;background:var(--bg);display:flex;flex-direction:column;align-items:center;gap:12px;padding:24px;text-align:center;overflow-y:auto}
+.screen[hidden]{display:none}.screen>*{flex:none;width:100%;max-width:340px}
+.screen>:first-child{margin-top:auto}.screen>:last-child{margin-bottom:auto}
+.screen h2{font-size:24px}.screen button{white-space:normal;padding:12px 16px}
+.screen .main{background:var(--acc);color:#fff}
+.screen input[type=text],.screen textarea{font:inherit;border:0;border-radius:18px;padding:12px 16px;background:var(--card);color:var(--text);resize:none}
+.call{display:block;background:var(--card);border-radius:18px;padding:14px;color:inherit;text-decoration:none}.call b{display:block;font-size:22px}
+.task{display:flex;gap:12px;align-items:center;text-align:left;background:var(--card);border-radius:14px;padding:12px 14px;overflow-wrap:anywhere}
+.task input{flex:0 0 22px;height:22px;accent-color:var(--acc)}.task input:checked+span{text-decoration:line-through;color:var(--mute)}
+#menuList #sosBtn{grid-column:1/-1;background:#b3364a;color:#fff}
 </style>
 </head>
 <body>
@@ -370,6 +380,76 @@ document.getElementById('menuBack').onclick=()=>{menu.hidden=true};
 document.getElementById('menuList').addEventListener('click',e=>{if(e.target.closest('button'))menu.hidden=true});
 document.getElementById('lookBtn').onclick=()=>{lookBox.hidden=false};
 document.getElementById('lookBack').onclick=()=>{lookBox.hidden=true};
+function node(tag,props){const el=document.createElement(tag);Object.assign(el,props||{});return el}
+const button=(text,onclick,cls)=>node('button',{type:'button',textContent:text,onclick,className:cls||''});
+function screen(id,title,label,build){
+  const box=node('div',{id:'s-'+id,className:'screen',hidden:true});box.setAttribute('role','dialog');box.setAttribute('aria-label',title);
+  document.body.append(box);
+  const close=()=>{box.hidden=true};
+  const open=node('button',{id,type:'button',textContent:label,onclick:()=>{
+    t.blur();box.textContent='';box.append(node('h2',{textContent:title}));
+    build(box,close);box.append(button('Вернуться в чат',close));box.hidden=false;box.scrollTop=0;
+  }});
+  document.getElementById('menuList').insertBefore(open,document.getElementById('lookBtn'));
+  return open;
+}
+const sos=screen('sosBtn','Помощь рядом','🆘 SOS',box=>{
+  box.append(node('div',{textContent:'Если тебе очень плохо или есть опасность, позвони. Не оставайся с этим наедине.'}));
+  [['112','112','Экстренная помощь'],['8-800-333-44-34','88003334434','Телефон доверия, бесплатно и круглосуточно'],['8-800-2000-122','88002000122','Если тебе нет 18']].forEach(([shown,tel,about])=>{
+    const a=node('a',{href:'tel:'+tel,className:'call'});a.append(node('b',{textContent:shown}),node('small',{textContent:about}));box.append(a);
+  });
+});
+document.getElementById('menuList').prepend(sos);
+screen('sortBtn','Разложить по полочкам','🗂 По полочкам',(box,close)=>{
+  box.append(node('div',{textContent:'Разберём вместе: что случилось, что зависит от тебя и какой сделать первый маленький шаг.'}),
+    button('Начать',()=>{if(busy)return;close();send('Помоги мне разложить по полочкам. Задавай по одному вопросу: что случилось, что из этого зависит от меня и какой первый маленький шаг я могу сделать.')},'main'));
+});
+const TKEY='mira-tasks';
+screen('tasksBtn','Маленькие дела','✅ Дела',box=>{
+  const today=dayKey(new Date());let data={day:today,items:[]},broken=false;
+  try{const d=JSON.parse(localStorage.getItem(TKEY));if(d&&d.day===today&&Array.isArray(d.items))data=d}catch(e){}
+  const list=node('div'),field=node('input',{type:'text',maxLength:80,placeholder:'Например: выпить воды'}),add3=button('Добавить',null,'main'),msg=node('small');
+  field.setAttribute('aria-label','Новое дело');msg.setAttribute('aria-live','polite');list.style.cssText='display:flex;flex-direction:column;gap:8px';
+  const keep=()=>{try{localStorage.setItem(TKEY,JSON.stringify(data))}catch(e){broken=true}};
+  function draw(){
+    list.textContent='';
+    data.items.forEach((item,i)=>{
+      const row=node('label',{className:'task'}),check=node('input',{type:'checkbox',checked:item.done});
+      check.onchange=()=>{item.done=check.checked;keep();draw()};
+      row.append(check,node('span',{textContent:item.text}));list.append(row);
+    });
+    const done=data.items.filter(i=>i.done).length;
+    msg.textContent=broken?'Не получается сохранить на этом устройстве.':!data.items.length?'До трёх дел на сегодня. Пусть будут совсем небольшими.':done===data.items.length?'Всё сделано. Ты молодец 🌷':done?'Уже сделано: '+done+'. Хорошее начало.':'Начни с самого лёгкого.';
+    field.hidden=add3.hidden=data.items.length>=3;
+  }
+  add3.onclick=()=>{const v=field.value.trim();if(!v||data.items.length>=3)return;data.items.push({text:v,done:false});field.value='';keep();draw()};
+  box.append(msg,list,field,add3,button('Убрать все дела',()=>{data.items=[];keep();draw()}));draw();
+});
+screen('sleepBtn','Перед сном','🌙 Перед сном',(box,close)=>{
+  const area=node('textarea',{rows:5,placeholder:'Всё, что крутится в голове…'}),msg=node('small',{textContent:'Выпиши мысли. Они никуда не сохраняются и не отправляются.'});
+  area.setAttribute('aria-label','Мысли перед сном');msg.setAttribute('aria-live','polite');
+  box.append(msg,area,
+    button('Отпустить',()=>{area.value='';area.blur();msg.textContent='Отпустили. Это подождёт до утра.'}),
+    button('Подышать перед сном',()=>{area.value='';close();document.getElementById('breathe').click()},'main'));
+});
+screen('weekBtn','Итоги недели','📊 Неделя',box=>{
+  const row=node('div'),days=[];row.style.cssText='display:flex;gap:4px';
+  for(let i=6;i>=0;i--){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-i);days.push(d)}
+  days.forEach(d=>{
+    const cell=node('div'),v=moods[dayKey(d)];cell.style.cssText='flex:1;background:var(--card);border-radius:12px;padding:8px 0;font-size:22px';
+    cell.append(FACES[v]?FACES[v][0]:'·',node('small',{textContent:d.toLocaleDateString('ru-RU',{weekday:'short'})}));row.append(cell);
+  });
+  const marked=days.filter(d=>FACES[moods[dayKey(d)]]).length,recent=goods.filter(g=>g.at>=days[0].getTime()).reverse();
+  box.append(node('small',{textContent:'Дней с отметкой настроения: '+marked+' из 7'}),row,node('small',{textContent:recent.length?'Хорошее за неделю':'Хорошее за неделю пока не записано.'}));
+  recent.forEach(g=>box.append(node('div',{className:'task',textContent:'✨ '+g.text})));
+});
+const QUESTIONS=['Что сегодня тебя хоть немного порадовало?','О чём ты часто думаешь в последнее время?','Что у тебя получается лучше, чем раньше?','Куда бы тебе хотелось прямо сейчас?','Какая песня сейчас подходит твоему настроению?','Кому тебе хотелось бы сказать спасибо?','Что помогает тебе восстановить силы?','Какой момент из детства вспоминается с теплом?','Чего тебе сейчас не хватает?','Что бы тебе хотелось попробовать в новом году?','За что ты можешь себя похвалить сегодня?','Как выглядел бы твой идеальный выходной?','Что тебя недавно удивило?','Какую мелочь хочется сделать для себя на этой неделе?'];
+screen('questionBtn','Вопрос дня','❓ Вопрос дня',(box,close)=>{
+  const now=new Date(),q=QUESTIONS[Math.floor((now.getTime()-now.getTimezoneOffset()*60000)/86400000)%QUESTIONS.length];
+  box.append(node('div',{textContent:q}),button('Ответить в чате',()=>{
+    if(busy)return;close();const text='Вопрос дня: '+q;add(text);history.push({role:'assistant',content:text});save();
+  },'main'));
+});
 </script>
 </body>
 </html>
