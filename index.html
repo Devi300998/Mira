@@ -484,6 +484,12 @@ const menuList=document.getElementById('menuList');
   ids.forEach(id=>group.append(document.getElementById(id)));
   menuList.append(node('small',{textContent:title}),group);
 });
+const share=button('📨 Поделиться',()=>{
+  const link='https://t.me/share/url?url='+encodeURIComponent('https://t.me/mira_uslyshit_bot')+'&text='+encodeURIComponent('Мира: виртуальная собеседница в Telegram. Можно поболтать, подышать при тревоге и вести дневник настроения. Это ИИ, а не психолог.');
+  const tg=window.Telegram?.WebApp;
+  if(tg?.initData&&tg.openTelegramLink)tg.openTelegramLink(link);else window.open(link,'_blank');
+});
+share.id='shareBtn';menuList.lastChild.append(share);
 const SEEN='mira-seen';
 let seen=false;try{seen=!!localStorage.getItem(SEEN)}catch(e){}
 if(!seen){
