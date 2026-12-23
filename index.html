@@ -43,6 +43,7 @@ header{border-radius:0 0 22px 22px;box-shadow:0 4px 16px rgba(0,0,0,.12)}
 #circle{width:240px;height:240px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#c9a7ef,#7354c7);transform:scale(.45);transition:transform 4s ease-in-out}
 #phase{font-size:26px;font-weight:600}
 @media(prefers-reduced-motion:reduce){#circle{transition:none!important}}
+.m a{color:inherit;font-weight:700;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -70,16 +71,24 @@ header{border-radius:0 0 22px 22px;box-shadow:0 4px 16px rgba(0,0,0,.12)}
 <script>
 window.Telegram?.WebApp?.ready(); window.Telegram?.WebApp?.expand();
 const log=document.getElementById('log'),t=document.getElementById('t');
-function add(text,me){const d=document.createElement('div');d.className=me?'m me':'m';d.textContent=text;log.append(d);log.scrollTop=log.scrollHeight}
+const PHONE=/(8-800-333-44-34|8-800-2000-122|\b112\b)/;
+function fill(el,text){
+  el.textContent='';
+  text.split(PHONE).forEach((part,i)=>{
+    if(i%2){const a=document.createElement('a');a.href='tel:'+part.replace(/-/g,'');a.textContent=part;el.append(a)}
+    else el.append(part);
+  });
+}
+function add(text,me){const d=document.createElement('div');d.className=me?'m me':'m';if(me)d.textContent=text;else fill(d,text);log.append(d);log.scrollTop=log.scrollHeight}
 const API='https://functions.yandexcloud.net/d4ek9531pdskeubharpj';
-const CRISIS=/суиц|самоуб|покончить|не хочу жить|умереть|навредить себе|порезать себя/;
+const CRISIS=/суиц|самоуб|покончить|покончу с собой|не хочу (больше )?жить|не хочется (больше )?жить|жить (больше )?не (хочу|хочется)|нет смысла жить|незачем жить|умереть|сдохнуть|лучше бы я (умер|сдох)|убить себя|убью себя|наложить на себя руки|наложу на себя руки|свести сч[её]ты с жизнью|сведу сч[её]ты с жизнью|вскрыть (себе )?вены|вскрою (себе )?вены|повеситься|повешусь|(спрыгнуть|спрыгну|прыгнуть|прыгну) с (крыши|моста|окна)|наглотаться таблеток|наглотаюсь таблеток|выпить все таблетки|навредить себе|причинить себе (вред|боль)|порезать себя|режу себя|режу (себе )?руки|без меня (всем )?(будет|было бы) лучше|не хочу (больше )?просыпаться/;
 const history=[];let busy=false;
 const KEY='mira-chat';
 function save(){try{localStorage.setItem(KEY,JSON.stringify(history.slice(-30)))}catch(e){}}
 async function send(text){
   if(busy)return;busy=true;add(text,true);history.push({role:'user',content:text});
   if(CRISIS.test(text.toLowerCase())){
-    const r='Мне очень важно, чтобы с тобой всё было в порядке. Пожалуйста, позвони 112 прямо сейчас и попроси близкого человека побыть рядом. Я программа и не могу заменить живую помощь.';
+    const r='Мне очень важно, чтобы с тобой всё было в порядке. Если опасность прямо сейчас, позвони 112.\n\nПоговорить с живым человеком можно бесплатно и круглосуточно: 8-800-333-44-34. Если тебе нет 18: 8-800-2000-122.\n\nПозови кого-то близкого побыть рядом. Я программа и не могу заменить живую помощь.';
     add(r);history.push({role:'assistant',content:r});save();busy=false;return;
   }
   add('');const wait=log.lastChild;
@@ -88,7 +97,7 @@ async function send(text){
     const res=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({initData:window.Telegram?.WebApp?.initData||'',messages:history.slice(-10)})});
     const data=await res.json();
     if(!data.reply)throw new Error(data.error||data.errorMessage||('код '+res.status));
-    wait.textContent=data.reply;history.push({role:'assistant',content:data.reply});save();
+    fill(wait,data.reply);history.push({role:'assistant',content:data.reply});save();
   }catch(e){wait.textContent='Не получилось ответить: '+e.message;history.pop()}
   busy=false;log.scrollTop=log.scrollHeight;
 }
